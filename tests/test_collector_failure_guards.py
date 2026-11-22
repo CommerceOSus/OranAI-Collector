@@ -60,7 +60,7 @@ class FailureGuards(unittest.TestCase):
     def preserve_files(self):
         before = {}
         for name in ("collector_canli_master.csv", "collector_canli_prematch.csv"):
-            original = ("EventID;Tarih\\nTEST-1;01.01.2020\\n").encode("utf-8")
+            original = ("EventID;Tarih\nTEST-1;01.01.2020\n").encode("utf-8")
             Path(name).write_bytes(original)
             before[name] = original
         return before
@@ -109,7 +109,7 @@ class FailureGuards(unittest.TestCase):
         date_part = target.strftime("%d_%m_%Y")
         output = Path(f"oranai_{date_part}_ACILIS.csv")
         output.write_bytes(b"ORIGINAL_OBSERVATION")
-        Path("collector_canli_master.csv").write_text("Tarih;Saat;EventID\\n", encoding="utf-8")
+        Path("collector_canli_master.csv").write_text("Tarih;Saat;EventID\n", encoding="utf-8")
         with self.assertRaises(SystemExit) as caught:
             self.run_script("daily_opening.py")
         self.assertEqual(caught.exception.code, 2)
@@ -121,8 +121,8 @@ class FailureGuards(unittest.TestCase):
         date_text = target.strftime("%d.%m.%Y")
         date_part = target.strftime("%d_%m_%Y")
         Path("collector_canli_master.csv").write_text(
-            "Tarih;Saat;EventID;Ev;Deplasman;Ilk_MS1\\n"
-            + f"{date_text};19:00;TEST-2;A;B;1.80\\n",
+            "Tarih;Saat;EventID;Ev;Deplasman;Ilk_MS1\n"
+            + f"{date_text};19:00;TEST-2;A;B;1.80\n",
             encoding="utf-8",
         )
         self.run_script("daily_opening.py")
