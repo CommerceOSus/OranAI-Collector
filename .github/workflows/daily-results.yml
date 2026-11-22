@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   results:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
 
     env:
       TZ: Europe/Istanbul
