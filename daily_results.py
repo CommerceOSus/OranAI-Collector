@@ -452,6 +452,12 @@ def tarihi_isle(tarih_dt, simdi):
         len(maclar)
     )
 
+    # Empty or unparseable successful responses must not erase an earlier
+    # validated results file. Report HOLD instead of a misleading success.
+    if not maclar:
+        print("BOS_SONUC_HOLD: no matching events; existing CSV preserved")
+        return False
+
     # ---------------------------------------
     # RAW DOSYALARI
     # ---------------------------------------
@@ -658,6 +664,15 @@ def tarihi_isle(tarih_dt, simdi):
             reddedilen_rows[eid] = (row, neden)
 
     final_rows = onayli_rows
+
+    # A later provider response may contain only a subset of finished matches.
+    # Retain previously accepted rows rather than dropping them on retry.
+    preserved_count = 0
+    for eid, previous in mevcut_sonuclar.items():
+        if eid not in final_rows:
+            final_rows[eid] = previous
+            preserved_count += 1
+    print("Onceki guvenli sonuc korundu:", preserved_count)
 
     with open(
         FINAL_CSV,

@@ -526,6 +526,21 @@ master = csv_dict_oku(
     MASTER
 )
 
+# An HTTP 200 is not evidence of complete data. Never mark all existing
+# fixtures as missing merely because parsing returned no events.
+if not any(maclar for _, maclar, _, _ in gun_verileri):
+    print("BOS_VERI_HOLD: no matching event from either target date")
+    raise SystemExit(2)
+
+for kontrol_tarihi, maclar, _, _ in gun_verileri:
+    hedef = kontrol_tarihi.strftime("%d.%m.%Y")
+    if not maclar and any(
+        (row.get("Guncel_Tarih") or row.get("Tarih")) == hedef
+        for row in master.values()
+    ):
+        print("EKSIK_TARIH_HOLD:", hedef, "historical records preserved")
+        raise SystemExit(2)
+
 prematch = csv_dict_oku(
     PREMATCH
 )

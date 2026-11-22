@@ -15,22 +15,41 @@ _MISSING = object()
 
 
 class FakeResponse:
-    text = "[]"
+    def __init__(self, text="[]"):
+        self.text = text
+
     def raise_for_status(self):
         pass
 
 
 class SimulatedRequests(types.ModuleType):
-    def __init__(self, success_calls=0):
+    def __init__(self, success_calls=0, with_events=False, empty_day=None):
         super().__init__("requests")
         self.calls = 0
         self.success_calls = success_calls
+        self.with_events = with_events
+        self.empty_day = empty_day
 
     def get(self, *args, **kwargs):
         self.calls += 1
         if self.calls > self.success_calls:
             raise ConnectionError("SIMULATED_OFFLINE_PROVIDER_FAILURE")
-        return FakeResponse()
+        day = kwargs.get("params", {}).get("day", "")
+        if not self.with_events or day == self.empty_day:
+            return FakeResponse()
+        # Real parser shape, synthetic only: 51 indexed fields, no provider GET.
+        fields = ["''"] * 51
+        fields[0] = "1"
+        fields[1] = "'Ev'"
+        fields[3] = "'Deplasman'"
+        fields[5] = "'4'"
+        fields[6] = "'19:00'"
+        fields[7] = repr(day)
+        fields[8] = "1"
+        fields[9] = "0"
+        fields[49] = "'TEST'"
+        fields[50] = repr("TEST_" + day.replace(".", ""))
+        return FakeResponse("[" + ",".join(fields) + "]")
 
 
 class FailureGuards(unittest.TestCase):
@@ -88,7 +107,7 @@ class FailureGuards(unittest.TestCase):
         self.assertFalse(Path("collector_canli_snapshots.csv").exists())
 
     def test_collector_success_path_keeps_four_source_lookups(self):
-        stub = SimulatedRequests(success_calls=4)
+        stub = SimulatedRequests(success_calls=4, with_events=True)
         self.run_script("collector_canli.py", stub)
         self.assertEqual(stub.calls, 4)
         self.assertTrue(Path("collector_canli_master.csv").exists())
@@ -130,6 +149,67 @@ class FailureGuards(unittest.TestCase):
         self.assertIn("TEST-2", content)
         self.assertIn("1.80", content)
         self.assertIn(";", content)
+
+
+    def test_collector_all_empty_successful_http_preserves_history(self):
+        before = self.preserve_files()
+        stub = SimulatedRequests(success_calls=4)
+        with self.assertRaises(SystemExit) as caught:
+            self.run_script("collector_canli.py", stub)
+        self.assertEqual(caught.exception.code, 2)
+        self.assertEqual(stub.calls, 4)
+        for name, content in before.items():
+            self.assertEqual(Path(name).read_bytes(), content)
+        self.assertFalse(Path("collector_canli_snapshots.csv").exists())
+
+    def test_collector_one_date_empty_with_history_preserves_csv(self):
+        before = self.preserve_files()
+        today = datetime.now().date().strftime("%d.%m.%Y")
+        Path("collector_canli_master.csv").write_text(
+            f"EventID;Tarih\nOLD-1;{today}\n", encoding="utf-8"
+        )
+        before["collector_canli_master.csv"] = Path("collector_canli_master.csv").read_bytes()
+        stub = SimulatedRequests(success_calls=4, with_events=True, empty_day=today)
+        with self.assertRaises(SystemExit) as caught:
+            self.run_script("collector_canli.py", stub)
+        self.assertEqual(caught.exception.code, 2)
+        for name, content in before.items():
+            self.assertEqual(Path(name).read_bytes(), content)
+        self.assertFalse(Path("collector_canli_snapshots.csv").exists())
+
+    def test_results_all_empty_successful_http_preserves_csv(self):
+        target = datetime.now().date() - timedelta(days=1)
+        final = Path(f"oranai_{target.strftime('%d_%m_%Y')}_SONUC_GUVENLI.csv")
+        final.write_bytes(b"PREVIOUS_VERIFIED_RESULT")
+        stub = SimulatedRequests(success_calls=4)
+        with self.assertRaises(SystemExit) as caught:
+            self.run_script("daily_results.py", stub)
+        self.assertEqual(caught.exception.code, 2)
+        self.assertEqual(stub.calls, 4)
+        self.assertEqual(final.read_bytes(), b"PREVIOUS_VERIFIED_RESULT")
+        self.assertFalse(list(Path(".").glob("*_SONUC_raw.txt")))
+
+    def test_results_partial_response_retains_older_accepted_rows(self):
+        target = datetime.now().date() - timedelta(days=1)
+        date_text = target.strftime("%d.%m.%Y")
+        date_file = target.strftime("%d_%m_%Y")
+        new_id = "TEST_" + date_text.replace(".", "")
+        Path("collector_canli_master.csv").write_text(
+            f"EventID;Guncel_Tarih;Ev;Deplasman\n{new_id};{date_text};Ev;Deplasman\n",
+            encoding="utf-8"
+        )
+        final = Path(f"oranai_{date_file}_SONUC_GUVENLI.csv")
+        final.write_text(
+            f"EventID;Tarih;Saat;Ev;Deplasman\nOLD-VERIFIED;{date_text};17:00;A;B\n",
+            encoding="utf-8"
+        )
+        stub = SimulatedRequests(success_calls=4, with_events=True)
+        self.run_script("daily_results.py", stub)
+        self.assertEqual(stub.calls, 4)
+        saved = final.read_text(encoding="utf-8-sig")
+        self.assertIn("OLD-VERIFIED", saved)
+        self.assertIn(new_id, saved)
+        self.assertIn(";", saved)
 
 
 if __name__ == "__main__":

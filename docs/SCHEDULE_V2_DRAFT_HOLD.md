@@ -59,3 +59,12 @@ Screenshot of offline run `45012053094` showed SUCCESS but a deprecation warning
 - This applies to all four workflows, including PR-only offline CI. Immutable SHA references avoid unreviewed tag changes.
 - GitHub-hosted runner must support Node.js 24 (minimum Actions runner version 2.327.1). CI upgrade validates the runner compatibility, but not live Collector data extraction.
 - PR remains DRAFT/HOLD; no promotion to default branch without source rights and security approval.
+
+
+## Empty or partial feed guard — 2026-11-22 / DRAFT
+
+- A successful HTTP status with zero parsed events is not sufficient evidence to replace historical data. Collector now fails with exit code 2 if both dates are empty or if an empty date already has historical master records.
+- The new guard executes before snapshot, prematch, or master mutations. A legitimate no-fixture day without any existing records may remain empty while the other date is valid.
+- Daily results returns a failed status before writing raw or final CSV when no events match the target. With a partial valid result feed, previously accepted result rows not present in the response are retained by EventID.
+- Four new isolated synthetic tests cover all-empty and partial responses, including preserved bytes and nonzero failure. No provider requests are made by tests. This is scoped protection, not proof of complete source data.
+- The code paths remain in the unmerged Draft PR only; restore exact main pin for rollback.
