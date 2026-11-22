@@ -9,6 +9,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 _MISSING = object()
@@ -133,6 +134,38 @@ class FailureGuards(unittest.TestCase):
             self.run_script("daily_opening.py")
         self.assertEqual(caught.exception.code, 2)
         self.assertEqual(output.read_bytes(), b"ORIGINAL_OBSERVATION")
+
+    def test_opening_replace_failure_does_not_truncate_prior_csv(self):
+        today = datetime.now()
+        target = today.date() if today.hour < 3 else today.date() + timedelta(days=1)
+        output = Path(f"oranai_{target.strftime('%d_%m_%Y')}_ACILIS.csv")
+        output.write_bytes(b"PRIOR_VALID_OPENING")
+        Path("collector_canli_master.csv").write_text(
+            f"Tarih;Saat;EventID\n{target.strftime('%d.%m.%Y')};19:00;MATCH-1\n",
+            encoding="utf-8"
+        )
+        with patch("atomic_csv.os.replace", side_effect=OSError("SIMULATED_REPLACE_ERROR")):
+            with self.assertRaises(OSError):
+                self.run_script("daily_opening.py")
+        self.assertEqual(output.read_bytes(), b"PRIOR_VALID_OPENING")
+        self.assertFalse(list(Path(".").glob(".*.tmp")))
+
+    def test_results_replace_failure_does_not_truncate_prior_csv(self):
+        target = datetime.now().date() - timedelta(days=1)
+        date_text, date_file = target.strftime("%d.%m.%Y"), target.strftime("%d_%m_%Y")
+        event_id = "TEST_" + date_text.replace(".", "")
+        final = Path(f"oranai_{date_file}_SONUC_GUVENLI.csv")
+        final.write_bytes(b"PRIOR_VALID_RESULTS")
+        Path("collector_canli_master.csv").write_text(
+            f"EventID;Guncel_Tarih;Ev;Deplasman\n{event_id};{date_text};Ev;Deplasman\n",
+            encoding="utf-8"
+        )
+        stub = SimulatedRequests(success_calls=2, with_events=True)
+        with patch("atomic_csv.os.replace", side_effect=OSError("SIMULATED_REPLACE_ERROR")):
+            with self.assertRaises(OSError):
+                self.run_script("daily_results.py", stub)
+        self.assertEqual(final.read_bytes(), b"PRIOR_VALID_RESULTS")
+        self.assertFalse(list(Path(".").glob(".*.tmp")))
 
     def test_opening_valid_event_still_writes_semicolon_csv(self):
         today = datetime.now()

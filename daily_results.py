@@ -3,6 +3,7 @@
 import requests
 import csv
 import re
+from atomic_csv import write_csv_atomic
 from datetime import datetime, timedelta
 
 URL = "https://arsiv.mackolik.com/AjaxHandlers/ProgramDataHandler.ashx"
@@ -674,65 +675,33 @@ def tarihi_isle(tarih_dt, simdi):
             preserved_count += 1
     print("Onceki guvenli sonuc korundu:", preserved_count)
 
-    with open(
+    write_csv_atomic(
         FINAL_CSV,
-        "w",
-        encoding="utf-8-sig",
-        newline=""
-    ) as f:
-
-        writer = csv.DictWriter(
-            f,
-            fieldnames=FINAL_FIELDS,
-            delimiter=";"
-        )
-
-        writer.writeheader()
-
-        for row in sorted(
-            final_rows.values(),
-            key=lambda x: (
-                x["Saat"],
-                x["EventID"]
-            )
-        ):
-            writer.writerow(row)
-
+        FINAL_FIELDS,
+        sorted(final_rows.values(), key=lambda x: (x["Saat"], x["EventID"]))
+    )
 
     KALITE_RED_CSV = (
         f"oranai_{DOSYA_TARIH}"
         "_KALITE_RED.csv"
     )
 
-    with open(
-        KALITE_RED_CSV,
-        "w",
-        encoding="utf-8-sig",
-        newline=""
-    ) as f:
-        kalite_fields = [
-            "Tarih", "Saat", "EventID",
-            "Ev", "Deplasman", "Ret_Nedeni"
-        ]
-        writer = csv.DictWriter(
-            f,
-            fieldnames=kalite_fields,
-            delimiter=";"
-        )
-        writer.writeheader()
-
+    kalite_fields = ["Tarih", "Saat", "EventID", "Ev", "Deplasman", "Ret_Nedeni"]
+    quality_rows = (
+        {
+            "Tarih": row.get("Tarih", ""),
+            "Saat": row.get("Saat", ""),
+            "EventID": row.get("EventID", ""),
+            "Ev": row.get("Ev", ""),
+            "Deplasman": row.get("Deplasman", ""),
+            "Ret_Nedeni": neden
+        }
         for row, neden in sorted(
             reddedilen_rows.values(),
             key=lambda x: (x[0].get("Saat", ""), x[0].get("EventID", ""))
-        ):
-            writer.writerow({
-                "Tarih": row.get("Tarih", ""),
-                "Saat": row.get("Saat", ""),
-                "EventID": row.get("EventID", ""),
-                "Ev": row.get("Ev", ""),
-                "Deplasman": row.get("Deplasman", ""),
-                "Ret_Nedeni": neden
-            })
+        )
+    )
+    write_csv_atomic(KALITE_RED_CSV, kalite_fields, quality_rows)
 
     print()
     print("KALITE KONTROL")

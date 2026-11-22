@@ -1,5 +1,6 @@
 ﻿import csv
 from datetime import datetime, timedelta
+from atomic_csv import write_csv_atomic
 
 MASTER = "collector_canli_master.csv"
 
@@ -75,21 +76,7 @@ if not rows:
     print("ACILIS_GOZLEMI_HOLD: target date has no observed events")
     raise SystemExit(2)
 
-with open(
-    OUTPUT,
-    "w",
-    encoding="utf-8-sig",
-    newline=""
-) as f:
-
-    writer = csv.DictWriter(
-        f,
-        fieldnames=OPENING_FIELDS,
-        delimiter=";"
-    )
-
-    writer.writeheader()
-    writer.writerows(rows)
+write_csv_atomic(OUTPUT, OPENING_FIELDS, rows)
 
 print("=" * 75)
 print("ORAN AI - 23:59 GUNLUK ACILIS SNAPSHOT")

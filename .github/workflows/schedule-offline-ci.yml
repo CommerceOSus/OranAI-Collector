@@ -11,6 +11,8 @@ on:
       - '.github/workflows/schedule-offline-ci.yml'
       - 'tests/test_schedule_v2.py'
       - 'tests/test_collector_failure_guards.py'
+      - 'tests/test_atomic_csv.py'
+      - 'atomic_csv.py'
       - 'collector_canli.py'
       - 'daily_results.py'
       - 'daily_opening.py'
