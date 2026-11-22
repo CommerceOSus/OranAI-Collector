@@ -70,6 +70,11 @@ rows.sort(
     )
 )
 
+# Never replace an existing daily observation with an empty CSV silently.
+if not rows:
+    print("ACILIS_GOZLEMI_HOLD: target date has no observed events")
+    raise SystemExit(2)
+
 with open(
     OUTPUT,
     "w",

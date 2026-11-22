@@ -511,6 +511,17 @@ print(
     yarin_dt.strftime("%d.%m.%Y")
 )
 
+# Prepare both dates before any CSV or snapshot writes. A partial network
+# failure must never be reported as a successful collection.
+gun_verileri = []
+for kontrol_tarihi in (bugun_dt, yarin_dt):
+    try:
+        maclar, a_sayi, b_sayi = gunu_cek(kontrol_tarihi)
+    except Exception as exc:
+        print("CEKIM_HATASI: fail-closed before CSV writes:", exc)
+        raise SystemExit(2)
+    gun_verileri.append((kontrol_tarihi, maclar, a_sayi, b_sayi))
+
 master = csv_dict_oku(
     MASTER
 )
@@ -536,10 +547,7 @@ baslamis_yeni_atlandi = 0
 
 yeni_maclar = []
 
-for tarih_dt in [
-    bugun_dt,
-    yarin_dt
-]:
+for tarih_dt, maclar, a_sayi, b_sayi in gun_verileri:
 
     hedef = tarih_dt.strftime(
         "%d.%m.%Y"
@@ -548,21 +556,6 @@ for tarih_dt in [
     print()
     print("-" * 75)
     print("TARIH:", hedef)
-
-    try:
-
-        maclar, a_sayi, b_sayi = (
-            gunu_cek(tarih_dt)
-        )
-
-    except Exception as e:
-
-        print(
-            "CEKIM HATASI:",
-            e
-        )
-
-        continue
 
     print(
         "A kaynagi       :",

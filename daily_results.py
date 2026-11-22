@@ -802,6 +802,10 @@ print(
     "OK" if dun_ok else "HATA"
 )
 
+if not dun_ok:
+    print("Guvenli sonuc : CEKIM HATASI / HOLD")
+    raise SystemExit(2)
+
 print(
     "Guvenli sonuc : OLUSTURULDU"
 )

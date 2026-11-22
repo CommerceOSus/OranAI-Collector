@@ -10,6 +10,10 @@ on:
       - '.github/workflows/daily-results.yml'
       - '.github/workflows/schedule-offline-ci.yml'
       - 'tests/test_schedule_v2.py'
+      - 'tests/test_collector_failure_guards.py'
+      - 'collector_canli.py'
+      - 'daily_results.py'
+      - 'daily_opening.py'
 
 permissions:
   contents: read
@@ -33,4 +37,4 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify schedule and quota (no Collector, no remote data)
-        run: python -m unittest discover -s tests -p 'test_schedule_v2.py' -v
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
