@@ -3,7 +3,7 @@ name: OranAI Daily Opening
 on:
   workflow_dispatch:
   schedule:
-    - cron: "59 20 * * *"
+    - cron: "59 20 * * 0-6"
 
 permissions:
   contents: write
