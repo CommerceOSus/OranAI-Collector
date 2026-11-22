@@ -6,25 +6,33 @@
 
 Cut unnecessary GitHub Actions starts and repeated external requests. Preserve `collector_canli.py`, `daily_opening.py`, `daily_results.py`, original CSVs, the main branch, existing output schemas, and rollback. This is an **offline-tested schedule candidate**; actual traffic and optimality are not verified.
 
-## Schedule (Europe/Istanbul, UTC+3)
+## GitHub Free Quota Profile V3 (Europe/Istanbul, UTC+3)
 
-| Task | Local time | UTC cron(s) | Starts/day |
-| --- | --- | --- | ---: |
-| Collector, 20-minute window | 10:13–01:53 | `13,33,53 7-22 * * *` | 48 |
-| Collector, off-peak hourly | 02:27–09:27 | `27 23,0-6 * * *` | 8 |
-| Opening **observation** | 23:59 | `59 20 * * 0-6` | 1 |
-| Results | 08:05 / 12:05 / 18:05 | `5 5 * * 0-6`, `5 9 * * 0-6`, `5 15 * * 0-6` | 3 |
+**Single-core runtime:** all three workflows use `runs-on: ubuntu-slim` (1 vCPU, 5 GB RAM). These jobs run in GitHub-hosted unprivileged containers, not full VMs; runner compatibility has not yet been exercised in GitHub Actions.
 
-The time windows are engineering assumptions, not measured production workload. Use actual match-start distributions and telemetry to tune later. No overlapping trigger minute between the three workflows.
+| Task | Local schedule | UTC cron | Starts/day | Job timeout |
+| --- | --- | --- | ---: | ---: |
+| Collector | 01:17, 04:17, 07:17, 10:17, 12:17, 14:17, 16:17, 18:17, 20:17, 21:17, 22:17 | `17 1,4,7,9,11,13,15,17-19,22 * * *` | 11 | 4 min |
+| Collector final pre-observation | 23:43 | `43 20 * * *` | 1 | 4 min |
+| Opening observation | 23:59 | `59 20 * * 0-6` | 1 | 2 min |
+| Results | 08:05, 12:05, 18:05 | `5 5 * * 0-6`, `5 9 * * 0-6`, `5 15 * * 0-6` | 3 | 5 min |
 
-## Static resource model
+Notes: The table uses fixed UTC+3 offset, not an external clock service. Cron trigger timing is best effort: GitHub may delay or skip starts, especially near hour boundaries. The 23:43 collector and 23:59 observation remain separate jobs sharing a concurrency group; **the 16-minute gap does not guarantee that the collector data arrives before 23:59**. The 23:59 record is a *first-observed summary snapshot*, not an independently certified bookmaker opening price.
 
-- Collector: **288 → 56 starts/day**, 232 fewer (**80.56%**).
-- All three scheduled jobs: **292 → 60 starts/day** (**79.45%** fewer total triggers).
-- Collector normally requests two dates × two HTTP endpoints = four GET calls/run; theoretical requests change from 1,152/day to 224/day, *if* all jobs reach those calls. Actual network traffic, billing and freshness are NOT_VERIFIED.
-- Removes unnecessary unconditional pip self-upgrade on the two Python-request workflows. Reuses existing runner, Python and requests.
-- Shared concurrency group, Git permissions, manual `workflow_dispatch`, scripts and write behavior are unchanged.
-- GitHub scheduling may be delayed; 23:59 is a trigger target, not proof of an exact snapshot time.
+### Planned limits, not recorded consumption
+
+- Original collector: **288 → 12 starts/day**, **95.83% fewer**. Full three-job system: **292 → 16 starts/day**, **94.52% fewer**.
+- Collector nominally performs four GET calls/run (two dates × two checks): at most **48 nominal GET/day** if all 12 jobs reach this logic; may vary due to errors/retries.
+- At timeout caps: daily ceiling `12×4 + 1×2 + 3×5 = 65 job-minutes`, 30-day **1,950 billed job-minutes** (rounding each job to whole minutes), hypothetical **USD 3.90** at GitHub `ubuntu-slim` **USD 0.002/min**. This is **a modeled upper bound for scheduled job executions only**, excluding reruns/manual dispatch, overages, other projects, services and future pricing changes.
+- The GitHub Free included compute balance is **shared with other private projects**. A $12 aggregate included allowance is not a reservation for this repo. Paid overage rules, disabled spending and account billing must be verified with user account controls.
+- A 31-day month projects `65×31×0.002 = USD 4.03` for scheduled maximum runtime, not actual bill.
+- Removed unnecessary `pip install --upgrade pip` from collector/results workflows. Existing `requests` and actions setup remain.
+- The chosen 12-check daily pattern and 180-minute maximum interval prioritize quota, not millisecond accuracy, full odds-change coverage or empirically measured efficiency.
+- Retry result jobs remain three daily invocations; avoid claiming they skip execution upon already-complete results, because `daily_results.py` currently lacks a no-work runtime guard.
+
+### Additional runtime gate
+
+Verify `ubuntu-slim` supports each action and `requests` installation in real Actions, and that repository-size checkout and Python process complete within job timeouts. The Linux offline unittest only checks contract syntax and time math; it does not prove live runner compatibility.
 
 ## Data provenance and release HOLD
 
@@ -37,7 +45,7 @@ The time windows are engineering assumptions, not measured production workload. 
 
 ## Test, monitoring and rollback
 
-Offline: `python -m unittest discover -s tests -p 'test_schedule_v2.py' -v`. This only checks cron structure, counts, UTC-to-TRT conversion, overlap, maximum gap and basic workflow contracts.
+Offline: `python -m unittest discover -s tests -p 'test_schedule_v2.py' -v`. This checks cron structure, 16 starts/day, 1-core runner labels, timeout caps, fixed UTC+3 conversion, weekly overlap, maximum gap and basic workflow contracts. Not a live GitHub Actions run.
 
 Once separately authorized and accepted, monitor scheduled versus actual runs, failure and retry counts, runtime minutes, external request totals, new CSV row counts, freshness and budget before further tuning.
 
