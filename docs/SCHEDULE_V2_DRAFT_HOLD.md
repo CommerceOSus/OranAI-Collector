@@ -79,3 +79,11 @@ Screenshot of offline run `45012053094` showed SUCCESS but a deprecation warning
 - A failed opt-in pack step stops the job before CSV publication. A failed later artifact upload can report failure after a successful CSV commit; inspect logs rather than interpreting the failure as rollback.
 - Artifacts expire after 1 day. This is **not permanent historical archival**, an official opening/closing proof, or a complete 30-year event-sourcing store. Master/last-prematch and daily observations remain separate.
 - Offline tests in tests/test_snapshot_artifact.py must pass; no workflow_dispatch, merge, provider traffic or runtime upload during Draft PR validation.
+
+## Ephemeral snapshot write suppression — 2026-11-22 / DRAFT
+
+- Source trace: `collector_canli.py` previously called `snapshot_ekle` on every parsed match even though `collector_canli_snapshots.csv` is **not committed** and the new snapshot artifact option is OFF by default.
+- In the GitHub collector job, `ORANAI_WRITE_SNAPSHOTS` is `0` unless `ORANAI_SNAPSHOT_ARCHIVE=enabled`. This skips only ephemeral snapshot disk writes; master/prematch generation, collector HTTP request count, Git push and existing time-based schedule remain unchanged.
+- The Python CLI defaults to `ORANAI_WRITE_SNAPSHOTS=1` when unset, preserving its historical local behavior. Only explicit `1` enables snapshots, so unexpected values fail closed.
+- Three offline synthetic tests cover disabled, enabled and unset behavior. Existing artifact validation is retained. No network requests, live artifact upload, production merge or user repository variable change is performed.
+- This does **not** recover past transient snapshot files, create long-term retention, or quantify actual CPU/storage savings. Roll back the single Draft PR commit to restore prior behavior.

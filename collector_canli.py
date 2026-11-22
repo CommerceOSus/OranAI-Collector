@@ -22,6 +22,8 @@ HEADERS = {
 MASTER = "collector_canli_master.csv"
 PREMATCH = "collector_canli_prematch.csv"
 SNAPSHOT = "collector_canli_snapshots.csv"
+# Preserve existing local CLI behavior; GitHub disables unretained snapshots by default.
+SAVE_SNAPSHOTS = os.environ.get("ORANAI_WRITE_SNAPSHOTS", "1") == "1"
 
 MASTER_FIELDS = [
     "Tarih", "Saat", "Guncel_Tarih", "Guncel_Saat", "EventID", "Organizasyon_Kodu", "Ev", "Deplasman",
@@ -344,6 +346,9 @@ def snapshot_ekle(
     fields,
     eid
 ):
+
+    if not SAVE_SNAPSHOTS:
+        return
 
     dosya_var = os.path.exists(
         SNAPSHOT

@@ -114,6 +114,33 @@ class FailureGuards(unittest.TestCase):
         self.assertTrue(Path("collector_canli_master.csv").exists())
         self.assertTrue(Path("collector_canli_prematch.csv").exists())
 
+    def test_collector_github_snapshot_off_avoids_ephemeral_writes(self):
+        stub = SimulatedRequests(success_calls=4, with_events=True)
+        with patch.dict(os.environ, {"ORANAI_WRITE_SNAPSHOTS": "0"}):
+            self.run_script("collector_canli.py", stub)
+        self.assertEqual(stub.calls, 4)
+        self.assertFalse(Path("collector_canli_snapshots.csv").exists())
+        self.assertTrue(Path("collector_canli_master.csv").exists())
+        self.assertTrue(Path("collector_canli_prematch.csv").exists())
+
+    def test_collector_optin_snapshot_writes_valid_source(self):
+        stub = SimulatedRequests(success_calls=4, with_events=True)
+        with patch.dict(os.environ, {"ORANAI_WRITE_SNAPSHOTS": "1"}):
+            self.run_script("collector_canli.py", stub)
+        self.assertEqual(stub.calls, 4)
+        contents = Path("collector_canli_snapshots.csv").read_text(encoding="utf-8-sig")
+        self.assertEqual(contents.count("Kayit_Zamani;"), 1)
+        self.assertEqual(len(contents.splitlines()), 3)
+        self.assertIn("TEST_", contents)
+
+    def test_collector_unset_snapshot_flag_preserves_local_default(self):
+        stub = SimulatedRequests(success_calls=4, with_events=True)
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("ORANAI_WRITE_SNAPSHOTS", None)
+            self.run_script("collector_canli.py", stub)
+        self.assertEqual(stub.calls, 4)
+        self.assertTrue(Path("collector_canli_snapshots.csv").exists())
+
     def test_results_network_error_exits_nonzero_without_raw_files(self):
         stub = SimulatedRequests()
         with self.assertRaises(SystemExit) as caught:

@@ -101,7 +101,8 @@ class SnapshotArtifactTests(unittest.TestCase):
 
     def test_workflow_has_optin_budget_and_one_day_retention(self):
         content = (ROOT / ".github/workflows/collector.yml").read_text(encoding="utf-8")
-        self.assertEqual(content.count("vars.ORANAI_SNAPSHOT_ARCHIVE == 'enabled'"), 2)
+        self.assertEqual(content.count("vars.ORANAI_SNAPSHOT_ARCHIVE == 'enabled'"), 3)
+        self.assertIn("ORANAI_WRITE_SNAPSHOTS: ${{ vars.ORANAI_SNAPSHOT_ARCHIVE == 'enabled' && '1' || '0' }}", content)
         self.assertIn("retention-days: 1", content)
         self.assertIn("runs-on: ubuntu-slim", content)
         self.assertIn("actions/upload-artifact@", content)

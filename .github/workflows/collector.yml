@@ -23,6 +23,7 @@ jobs:
 
     env:
       TZ: Europe/Istanbul
+      ORANAI_WRITE_SNAPSHOTS: ${{ vars.ORANAI_SNAPSHOT_ARCHIVE == 'enabled' && '1' || '0' }}
 
     steps:
       - name: Depoyu al
