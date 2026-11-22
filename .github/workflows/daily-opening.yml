@@ -3,7 +3,7 @@ name: OranAI Daily Opening
 on:
   workflow_dispatch:
   schedule:
-    - cron: "59 20 * * *"
+    - cron: "59 20 * * 0-6" # 23:59 Europe/Istanbul; observation, not official opening.
 
 permissions:
   contents: write
@@ -14,18 +14,19 @@ concurrency:
 
 jobs:
   opening:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
 
     env:
       TZ: Europe/Istanbul
 
     steps:
       - name: Depoyu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node.js 24
 
       - name: Python kur
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0, Node.js 24
         with:
           python-version: "3.12"
 
@@ -51,7 +52,7 @@ jobs:
           fi
 
           git commit -m "Daily opening snapshot"
-          git push
+          git push origin HEAD:refs/heads/main
 
 
 

@@ -3,7 +3,10 @@ name: OranAI Cloud Collector
 on:
   workflow_dispatch:
   schedule:
-    - cron: "2-57/5 * * * *"
+    # Free quota: 11 daily snapshots at :17 Turkey local time.
+    - cron: "17 1,4,7,9,11,13,15,17-19,22 * * *"
+    # Final pre-23:59 observation at 23:43 Turkey time (UTC 20:43).
+    - cron: "43 20 * * *"
 
 permissions:
   contents: write
@@ -14,25 +17,26 @@ concurrency:
 
 jobs:
   collect:
-    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
     timeout-minutes: 4
 
     env:
       TZ: Europe/Istanbul
+      ORANAI_WRITE_SNAPSHOTS: ${{ vars.ORANAI_SNAPSHOT_ARCHIVE == 'enabled' && '1' || '0' }}
 
     steps:
       - name: Depoyu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, Node.js 24
 
       - name: Python kur
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0, Node.js 24
         with:
           python-version: "3.12"
 
       - name: Python paketlerini kur
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install requests
+          python -m pip install --disable-pip-version-check requests
 
       - name: Saat dilimini kontrol et
         run: |
@@ -42,6 +46,10 @@ jobs:
 
       - name: Collector calistir
         run: python collector_canli.py
+
+      - name: Prepare bounded private snapshot artifact (opt-in)
+        if: vars.ORANAI_SNAPSHOT_ARCHIVE == 'enabled'
+        run: python scripts/snapshot_artifact.py --source collector_canli_snapshots.csv --output "${RUNNER_TEMP}/oranai_snapshot.csv.gz"
 
       - name: Verileri kaydet
         run: |
@@ -57,4 +65,14 @@ jobs:
           fi
 
           git commit -m "Cloud collector update"
-          git push
+          git push origin HEAD:refs/heads/main
+
+      - name: Upload private snapshot for one day (opt-in)
+        if: vars.ORANAI_SNAPSHOT_ARCHIVE == 'enabled'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oranai-snapshot-${{ github.run_id }}
+          path: ${{ runner.temp }}/oranai_snapshot.csv.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

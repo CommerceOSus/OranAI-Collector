@@ -3,6 +3,7 @@
 import requests
 import csv
 import re
+from atomic_csv import write_csv_atomic
 from datetime import datetime, timedelta
 
 URL = "https://arsiv.mackolik.com/AjaxHandlers/ProgramDataHandler.ashx"
@@ -452,6 +453,12 @@ def tarihi_isle(tarih_dt, simdi):
         len(maclar)
     )
 
+    # Empty or unparseable successful responses must not erase an earlier
+    # validated results file. Report HOLD instead of a misleading success.
+    if not maclar:
+        print("BOS_SONUC_HOLD: no matching events; existing CSV preserved")
+        return False
+
     # ---------------------------------------
     # RAW DOSYALARI
     # ---------------------------------------
@@ -659,65 +666,42 @@ def tarihi_isle(tarih_dt, simdi):
 
     final_rows = onayli_rows
 
-    with open(
+    # A later provider response may contain only a subset of finished matches.
+    # Retain previously accepted rows rather than dropping them on retry.
+    preserved_count = 0
+    for eid, previous in mevcut_sonuclar.items():
+        if eid not in final_rows:
+            final_rows[eid] = previous
+            preserved_count += 1
+    print("Onceki guvenli sonuc korundu:", preserved_count)
+
+    write_csv_atomic(
         FINAL_CSV,
-        "w",
-        encoding="utf-8-sig",
-        newline=""
-    ) as f:
-
-        writer = csv.DictWriter(
-            f,
-            fieldnames=FINAL_FIELDS,
-            delimiter=";"
-        )
-
-        writer.writeheader()
-
-        for row in sorted(
-            final_rows.values(),
-            key=lambda x: (
-                x["Saat"],
-                x["EventID"]
-            )
-        ):
-            writer.writerow(row)
-
+        FINAL_FIELDS,
+        sorted(final_rows.values(), key=lambda x: (x["Saat"], x["EventID"]))
+    )
 
     KALITE_RED_CSV = (
         f"oranai_{DOSYA_TARIH}"
         "_KALITE_RED.csv"
     )
 
-    with open(
-        KALITE_RED_CSV,
-        "w",
-        encoding="utf-8-sig",
-        newline=""
-    ) as f:
-        kalite_fields = [
-            "Tarih", "Saat", "EventID",
-            "Ev", "Deplasman", "Ret_Nedeni"
-        ]
-        writer = csv.DictWriter(
-            f,
-            fieldnames=kalite_fields,
-            delimiter=";"
-        )
-        writer.writeheader()
-
+    kalite_fields = ["Tarih", "Saat", "EventID", "Ev", "Deplasman", "Ret_Nedeni"]
+    quality_rows = (
+        {
+            "Tarih": row.get("Tarih", ""),
+            "Saat": row.get("Saat", ""),
+            "EventID": row.get("EventID", ""),
+            "Ev": row.get("Ev", ""),
+            "Deplasman": row.get("Deplasman", ""),
+            "Ret_Nedeni": neden
+        }
         for row, neden in sorted(
             reddedilen_rows.values(),
             key=lambda x: (x[0].get("Saat", ""), x[0].get("EventID", ""))
-        ):
-            writer.writerow({
-                "Tarih": row.get("Tarih", ""),
-                "Saat": row.get("Saat", ""),
-                "EventID": row.get("EventID", ""),
-                "Ev": row.get("Ev", ""),
-                "Deplasman": row.get("Deplasman", ""),
-                "Ret_Nedeni": neden
-            })
+        )
+    )
+    write_csv_atomic(KALITE_RED_CSV, kalite_fields, quality_rows)
 
     print()
     print("KALITE KONTROL")
@@ -801,6 +785,10 @@ print(
     "Dun sonucu    :",
     "OK" if dun_ok else "HATA"
 )
+
+if not dun_ok:
+    print("Guvenli sonuc : CEKIM HATASI / HOLD")
+    raise SystemExit(2)
 
 print(
     "Guvenli sonuc : OLUSTURULDU"

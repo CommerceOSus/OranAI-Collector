@@ -22,6 +22,8 @@ HEADERS = {
 MASTER = "collector_canli_master.csv"
 PREMATCH = "collector_canli_prematch.csv"
 SNAPSHOT = "collector_canli_snapshots.csv"
+# Preserve existing local CLI behavior; GitHub disables unretained snapshots by default.
+SAVE_SNAPSHOTS = os.environ.get("ORANAI_WRITE_SNAPSHOTS", "1") == "1"
 
 MASTER_FIELDS = [
     "Tarih", "Saat", "Guncel_Tarih", "Guncel_Saat", "EventID", "Organizasyon_Kodu", "Ev", "Deplasman",
@@ -345,6 +347,9 @@ def snapshot_ekle(
     eid
 ):
 
+    if not SAVE_SNAPSHOTS:
+        return
+
     dosya_var = os.path.exists(
         SNAPSHOT
     )
@@ -511,9 +516,35 @@ print(
     yarin_dt.strftime("%d.%m.%Y")
 )
 
+# Prepare both dates before any CSV or snapshot writes. A partial network
+# failure must never be reported as a successful collection.
+gun_verileri = []
+for kontrol_tarihi in (bugun_dt, yarin_dt):
+    try:
+        maclar, a_sayi, b_sayi = gunu_cek(kontrol_tarihi)
+    except Exception as exc:
+        print("CEKIM_HATASI: fail-closed before CSV writes:", exc)
+        raise SystemExit(2)
+    gun_verileri.append((kontrol_tarihi, maclar, a_sayi, b_sayi))
+
 master = csv_dict_oku(
     MASTER
 )
+
+# An HTTP 200 is not evidence of complete data. Never mark all existing
+# fixtures as missing merely because parsing returned no events.
+if not any(maclar for _, maclar, _, _ in gun_verileri):
+    print("BOS_VERI_HOLD: no matching event from either target date")
+    raise SystemExit(2)
+
+for kontrol_tarihi, maclar, _, _ in gun_verileri:
+    hedef = kontrol_tarihi.strftime("%d.%m.%Y")
+    if not maclar and any(
+        (row.get("Guncel_Tarih") or row.get("Tarih")) == hedef
+        for row in master.values()
+    ):
+        print("EKSIK_TARIH_HOLD:", hedef, "historical records preserved")
+        raise SystemExit(2)
 
 prematch = csv_dict_oku(
     PREMATCH
@@ -536,10 +567,7 @@ baslamis_yeni_atlandi = 0
 
 yeni_maclar = []
 
-for tarih_dt in [
-    bugun_dt,
-    yarin_dt
-]:
+for tarih_dt, maclar, a_sayi, b_sayi in gun_verileri:
 
     hedef = tarih_dt.strftime(
         "%d.%m.%Y"
@@ -548,21 +576,6 @@ for tarih_dt in [
     print()
     print("-" * 75)
     print("TARIH:", hedef)
-
-    try:
-
-        maclar, a_sayi, b_sayi = (
-            gunu_cek(tarih_dt)
-        )
-
-    except Exception as e:
-
-        print(
-            "CEKIM HATASI:",
-            e
-        )
-
-        continue
 
     print(
         "A kaynagi       :",
