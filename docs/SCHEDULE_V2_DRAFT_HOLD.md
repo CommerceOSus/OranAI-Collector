@@ -50,3 +50,12 @@ Offline: `python -m unittest discover -s tests -p 'test_schedule_v2.py' -v`. Thi
 Once separately authorized and accepted, monitor scheduled versus actual runs, failure and retry counts, runtime minutes, external request totals, new CSV row counts, freshness and budget before further tuning.
 
 **Rollback:** revert only this Draft PR's commits or restore the exact original workflow contents from main pin `22659f81038752dbb313b74473f8563a60e6f2f6`. Never force-push, delete original CSVs or reset unrelated work. The Draft PR does not activate a new production schedule.
+
+## Node.js 24 warning mitigation — 2026-11-22
+
+Screenshot of offline run `45012053094` showed SUCCESS but a deprecation warning for `actions/checkout@v4` and `actions/setup-python@v5` targeting Node.js 20.
+- Pinned official `actions/checkout` **v7.0.1** at `3d3c42e5aac5ba805825da76410c181273ba90b1` (Node.js 24).
+- Pinned official `actions/setup-python` **v7.1.0** at `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` (Node.js 24).
+- This applies to all four workflows, including PR-only offline CI. Immutable SHA references avoid unreviewed tag changes.
+- GitHub-hosted runner must support Node.js 24 (minimum Actions runner version 2.327.1). CI upgrade validates the runner compatibility, but not live Collector data extraction.
+- PR remains DRAFT/HOLD; no promotion to default branch without source rights and security approval.

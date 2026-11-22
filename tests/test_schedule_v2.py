@@ -115,6 +115,29 @@ class Contract(unittest.TestCase):
             with self.subTest(item=item), self.assertRaises(ValueError):
                 moments(item)
 
+    def test_node24_action_commit_pins(self):
+        """Four workflows must pin reviewed Node.js 24 actions by immutable SHA."""
+        expected = {
+            "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",  # v7.0.1
+            "actions/setup-python": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",  # v7.1.0
+        }
+        for path in [*PATHS.values(), BASE / '.github/workflows/schedule-offline-ci.yml']:
+            with self.subTest(path=path.name):
+                content = path.read_text(encoding='utf-8')
+                found = re.findall(r'^\s*uses:\s*(actions/(?:checkout|setup-python))@([a-f0-9]{40})', content, re.M)
+                self.assertEqual(len(found), 2)
+                self.assertEqual(dict(found), expected)
+                self.assertNotRegex(content, r'uses:\s*actions/(?:checkout|setup-python)@v\d')
+
+    def test_offline_ci_is_read_only_and_bounded(self):
+        content = (BASE / '.github/workflows/schedule-offline-ci.yml').read_text(encoding='utf-8')
+        self.assertIn('contents: read', content)
+        self.assertIn('runs-on: ubuntu-slim', content)
+        self.assertIn('timeout-minutes: 4', content)
+        self.assertIn('types: [synchronize]', content)
+        self.assertIn('persist-credentials: false', content)
+        self.assertNotIn('workflow_dispatch:', content)
+        self.assertNotIn('  schedule:', content)
     def test_expects_exactly_three_existing_workflows(self):
         self.assertEqual(set(PATHS), {"collector", "daily-opening", "daily-results"})
 
