@@ -185,7 +185,7 @@ class FailureGuards(unittest.TestCase):
         with self.assertRaises(SystemExit) as caught:
             self.run_script("daily_results.py", stub)
         self.assertEqual(caught.exception.code, 2)
-        self.assertEqual(stub.calls, 4)
+        self.assertEqual(stub.calls, 2)
         self.assertEqual(final.read_bytes(), b"PREVIOUS_VERIFIED_RESULT")
         self.assertFalse(list(Path(".").glob("*_SONUC_raw.txt")))
 
@@ -205,7 +205,7 @@ class FailureGuards(unittest.TestCase):
         )
         stub = SimulatedRequests(success_calls=4, with_events=True)
         self.run_script("daily_results.py", stub)
-        self.assertEqual(stub.calls, 4)
+        self.assertEqual(stub.calls, 2)
         saved = final.read_text(encoding="utf-8-sig")
         self.assertIn("OLD-VERIFIED", saved)
         self.assertIn(new_id, saved)
