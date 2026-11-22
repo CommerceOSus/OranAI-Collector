@@ -68,3 +68,14 @@ Screenshot of offline run `45012053094` showed SUCCESS but a deprecation warning
 - Daily results returns a failed status before writing raw or final CSV when no events match the target. With a partial valid result feed, previously accepted result rows not present in the response are retained by EventID.
 - Four new isolated synthetic tests cover all-empty and partial responses, including preserved bytes and nonzero failure. No provider requests are made by tests. This is scoped protection, not proof of complete source data.
 - The code paths remain in the unmerged Draft PR only; restore exact main pin for rollback.
+
+## Snapshot artifact policy — 2026-11-22 / DRAFT / HOLD
+
+- Actual main tree has collector_canli_master.csv 1,203,275 B and collector_canli_prematch.csv 936,289 B. collector_canli_snapshots.csv is produced inside each ephemeral job but not committed.
+- The proposed snapshot artifact is **disabled by default**. It is only prepared/uploaded when the authorized repository variable `ORANAI_SNAPSHOT_ARCHIVE=enabled` is explicitly set in a separate configuration action.
+- A no-network Python stdlib validator enforces original exact semicolon CSV field order, maximum 10,000 rows, 2 MiB raw source, event+timestamp uniqueness, valid UTF-8, and exclusive output creation. It produces deterministic gzip with SHA-256 evidence.
+- Artifact uses official pinned actions/upload-artifact v7.0.2 commit cf430e030ddbb5b0abf93d22962f4752f3646cd9, 1-day private retention, one artifact per enabled run, no snapshot Git commit; source files and job runner stay unchanged.
+- The default OFF prevents unnecessary artifact storage consumption across other GitHub Free projects. Model limit at most 12 artifacts/day × 2 MiB ~= 24 MiB of uncompressed source before GitHub artifact overhead. Real source sizes and compression ratios are NOT_VERIFIED. Shared Free quota is 500 MB, not guaranteed available headroom.
+- A failed opt-in pack step stops the job before CSV publication. A failed later artifact upload can report failure after a successful CSV commit; inspect logs rather than interpreting the failure as rollback.
+- Artifacts expire after 1 day. This is **not permanent historical archival**, an official opening/closing proof, or a complete 30-year event-sourcing store. Master/last-prematch and daily observations remain separate.
+- Offline tests in tests/test_snapshot_artifact.py must pass; no workflow_dispatch, merge, provider traffic or runtime upload during Draft PR validation.

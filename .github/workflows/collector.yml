@@ -46,6 +46,10 @@ jobs:
       - name: Collector calistir
         run: python collector_canli.py
 
+      - name: Prepare bounded private snapshot artifact (opt-in)
+        if: vars.ORANAI_SNAPSHOT_ARCHIVE == 'enabled'
+        run: python scripts/snapshot_artifact.py --source collector_canli_snapshots.csv --output "${RUNNER_TEMP}/oranai_snapshot.csv.gz"
+
       - name: Verileri kaydet
         run: |
           git config user.name "OranAI Bot"
@@ -61,3 +65,13 @@ jobs:
 
           git commit -m "Cloud collector update"
           git push origin HEAD:refs/heads/main
+
+      - name: Upload private snapshot for one day (opt-in)
+        if: vars.ORANAI_SNAPSHOT_ARCHIVE == 'enabled'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oranai-snapshot-${{ github.run_id }}
+          path: ${{ runner.temp }}/oranai_snapshot.csv.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

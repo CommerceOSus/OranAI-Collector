@@ -13,6 +13,8 @@ on:
       - 'tests/test_collector_failure_guards.py'
       - 'tests/test_atomic_csv.py'
       - 'tests/test_push_fast_forward.py'
+      - 'tests/test_snapshot_artifact.py'
+      - 'scripts/snapshot_artifact.py'
       - 'atomic_csv.py'
       - 'collector_canli.py'
       - 'daily_results.py'
