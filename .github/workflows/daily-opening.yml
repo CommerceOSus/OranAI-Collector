@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   opening:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 2
 
@@ -51,7 +52,7 @@ jobs:
           fi
 
           git commit -m "Daily opening snapshot"
-          git push
+          git push origin HEAD:refs/heads/main
 
 
 

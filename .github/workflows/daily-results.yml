@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   results:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 5
 
@@ -66,25 +67,10 @@ jobs:
           fi
 
           git commit -m "Daily results update"
-          for attempt in 1 2 3; do
-            echo "Push denemesi: $attempt/3"
-
-            if git push origin HEAD:main; then
-              echo "Push basarili."
-              exit 0
-            fi
-
-            echo "Push basarisiz. Remote guncellenip tekrar denenecek."
-            git fetch origin main
-
-            if ! git rebase origin/main; then
-              echo "Rebase basarisiz. Otomatik islem durduruldu."
-              git rebase --abort || true
-              exit 1
-            fi
-
-            sleep 10
-          done
-
-          echo "3 push denemesi de basarisiz."
-          exit 1
+          # Never rebase a stale CSV result over newer data. A new run must
+          # re-read main rather than replay the old snapshot.
+          if ! git push origin HEAD:refs/heads/main; then
+            echo "PUSH_REJECTED_OR_REMOTE_CHANGED; preserving newer main"
+            exit 1
+          fi
+          echo "PUSH_FAST_FORWARD_OK"

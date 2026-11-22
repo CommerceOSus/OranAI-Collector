@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   collect:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 4
 
@@ -59,4 +60,4 @@ jobs:
           fi
 
           git commit -m "Cloud collector update"
-          git push
+          git push origin HEAD:refs/heads/main
