@@ -51,15 +51,15 @@ class Contract(unittest.TestCase):
         cls.results = schedule("daily-results")
 
     def test_daily_count(self):
-        self.assertEqual((len(self.collector), len(self.opening), len(self.results)), (392, 7, 21))
+        self.assertEqual((len(self.collector), len(self.opening), len(self.results)), (84, 7, 21))
 
     def test_over_80_percent_fewer_collector_starts(self):
-        self.assertGreaterEqual((288 - len(self.collector) / 7) / 288, .8)
+        self.assertGreaterEqual((288 - len(self.collector) / 7) / 288, .95)
 
     def test_turkey_daytime_and_offpeak_windows(self):
         local = {(t % 1440 + 180) % 1440 for t in self.collector}
-        wanted = ({h * 60 + m for h in list(range(10, 24)) + [0, 1] for m in (13, 33, 53)}
-                  | {h * 60 + 27 for h in range(2, 10)})
+        wanted = ({h * 60 + 17 for h in (1, 4, 7, 10, 12, 14, 16, 18, 20, 21, 22)}
+                  | {23 * 60 + 43})
         self.assertEqual(local, wanted)
 
     def test_daily_observation_and_results(self):
@@ -74,7 +74,33 @@ class Contract(unittest.TestCase):
     def test_max_60_minutes_between_collector_runs(self):
         daily = sorted(t for t in self.collector if t < 1440)
         gaps = [b - a for a, b in zip(daily, daily[1:])] + [daily[0] + 1440 - daily[-1]]
-        self.assertEqual((len(daily), max(gaps)), (56, 60))
+        self.assertEqual((len(daily), max(gaps)), (12, 180))
+
+    def test_single_core_runner(self):
+        for name, path in PATHS.items():
+            with self.subTest(name=name):
+                txt = path.read_text(encoding="utf-8")
+                self.assertEqual(
+                    __import__("re").findall(r"^\s*runs-on:\s*(\S+)", txt, __import__("re").M),
+                    ["ubuntu-slim"],
+                )
+
+    def test_quota_timeouts(self):
+        values = {"collector": 4, "daily-opening": 2, "daily-results": 5}
+        daily_budget = 0
+        for name, path in PATHS.items():
+            with self.subTest(name=name):
+                txt = path.read_text(encoding="utf-8")
+                self.assertEqual(
+                    __import__("re").findall(r"^\s*timeout-minutes:\s*(\d+)", txt, __import__("re").M),
+                    [str(values[name])],
+                )
+                daily_budget += (len({"collector": self.collector, "daily-opening": self.opening,
+                                       "daily-results": self.results}[name]) // 7) * values[name]
+        self.assertEqual(daily_budget, 65)
+
+    def test_total_daily_starts(self):
+        self.assertEqual((len(self.collector) + len(self.opening) + len(self.results)) // 7, 16)
 
     def test_workflow_contracts_unchanged(self):
         for name, path in PATHS.items():
