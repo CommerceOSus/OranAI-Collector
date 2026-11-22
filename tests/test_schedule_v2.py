@@ -53,10 +53,10 @@ class Contract(unittest.TestCase):
     def test_daily_count(self):
         self.assertEqual((len(self.collector), len(self.opening), len(self.results)), (84, 7, 21))
 
-    def test_over_80_percent_fewer_collector_starts(self):
+    def test_over_95_percent_fewer_collector_starts(self):
         self.assertGreaterEqual((288 - len(self.collector) / 7) / 288, .95)
 
-    def test_turkey_daytime_and_offpeak_windows(self):
+    def test_turkey_quota_time_slots(self):
         local = {(t % 1440 + 180) % 1440 for t in self.collector}
         wanted = ({h * 60 + 17 for h in (1, 4, 7, 10, 12, 14, 16, 18, 20, 21, 22)}
                   | {23 * 60 + 43})
@@ -71,7 +71,7 @@ class Contract(unittest.TestCase):
         self.assertFalse(self.collector & self.results)
         self.assertFalse(self.opening & self.results)
 
-    def test_max_60_minutes_between_collector_runs(self):
+    def test_max_180_minutes_between_collector_runs(self):
         daily = sorted(t for t in self.collector if t < 1440)
         gaps = [b - a for a, b in zip(daily, daily[1:])] + [daily[0] + 1440 - daily[-1]]
         self.assertEqual((len(daily), max(gaps)), (12, 180))
@@ -81,7 +81,7 @@ class Contract(unittest.TestCase):
             with self.subTest(name=name):
                 txt = path.read_text(encoding="utf-8")
                 self.assertEqual(
-                    __import__("re").findall(r"^\s*runs-on:\s*(\S+)", txt, __import__("re").M),
+                    re.findall(r"^\s*runs-on:\s*(\S+)", txt, re.M),
                     ["ubuntu-slim"],
                 )
 
@@ -92,7 +92,7 @@ class Contract(unittest.TestCase):
             with self.subTest(name=name):
                 txt = path.read_text(encoding="utf-8")
                 self.assertEqual(
-                    __import__("re").findall(r"^\s*timeout-minutes:\s*(\d+)", txt, __import__("re").M),
+                    re.findall(r"^\s*timeout-minutes:\s*(\d+)", txt, re.M),
                     [str(values[name])],
                 )
                 daily_budget += (len({"collector": self.collector, "daily-opening": self.opening,
